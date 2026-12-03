@@ -4,6 +4,7 @@ import { api, mediaUrl, nexusGames } from "../lib/api";
 import { ago, gb, hours, num } from "../lib/platforms";
 import type { Details, ExternalMod, Game, InstalledMod, ModInfo, ModSupport } from "../lib/types";
 import type { Store } from "../lib/useLibrary";
+import { COD_GROUP, blockedFor, ownersOf, ruleKey } from "../lib/accounts";
 import type { Nav, View } from "../App";
 
 type GameView = Extract<View, { page: "game" }>;
@@ -86,6 +87,7 @@ export default function GamePage({ store, nav, view, game }: { store: Store; nav
               </button>
             )}
           </div>
+          {game && <AccountPanel game={game} store={store} />}
         </div>
       </div>
 
@@ -102,6 +104,76 @@ export default function GamePage({ store, nav, view, game }: { store: Store; nav
         {tab === "installed" && <Installed mods={installed} external={external} store={store} onChange={refreshInstalled} game={game} />}
       </div>
     </section>
+  );
+}
+
+/** Which Steam account launches this game: automatic, a chosen one, and accounts it must never use. */
+function AccountPanel({ game, store }: { game: Game; store: Store }) {
+  const { lib, settings, saveSettings } = store;
+  const [open, setOpen] = useState(false);
+  const accounts = lib.accounts.filter((a) => a.platform === game.platform);
+  if (game.platform !== "steam" || accounts.length < 2) return null;
+
+  const blocked = blockedFor(settings, game);
+  const owners = ownersOf(game);
+  const now = accounts.find((a) => a.id === game.launchAccountId);
+  const pinned = settings.pinnedAccounts[game.key] ?? "";
+  const group = ruleKey(game) === COD_GROUP;
+
+  const setPinned = (id: string) => {
+    const pins = { ...settings.pinnedAccounts };
+    if (id) pins[game.key] = id;
+    else delete pins[game.key];
+    saveSettings({ ...settings, pinnedAccounts: pins }, { rescan: true });
+  };
+  const toggleBlocked = (id: string) => {
+    const key = ruleKey(game);
+    const list = blocked.includes(id) ? blocked.filter((b) => b !== id) : [...blocked, id];
+    const all = { ...settings.blockedAccounts };
+    if (list.length) all[key] = list;
+    else delete all[key];
+    const pins = { ...settings.pinnedAccounts };
+    if (list.includes(pins[game.key])) delete pins[game.key];
+    saveSettings({ ...settings, blockedAccounts: all, pinnedAccounts: pins }, { rescan: true });
+  };
+  const av = (a: (typeof accounts)[number]) => (a.avatar ? <img className="av" src={a.avatar} alt="" /> : <div className="av">{a.displayName.slice(0, 1).toUpperCase()}</div>);
+
+  return (
+    <div className="acct-panel glass">
+      <div className="acct-now">
+        {now ? av(now) : <div className="av"><Icon name="shield" size={16} /></div>}
+        <div>
+          <b className="en">{now ? now.displayName : "ما فيه حساب مسموح"}</b>
+          <small>{pinned ? "حساب التشغيل (اخترته أنت)" : "حساب التشغيل (تلقائي: الحساب اللي يملكها)"}{blocked.length > 0 && " · 🛡 محمية"}</small>
+        </div>
+        <span className="spacer" />
+        <button className="btn2 glass" onClick={() => setOpen((v) => !v)}>{open ? "تم" : "تغيير"}</button>
+      </div>
+      {open && (
+        <>
+          <div className="acct-row">
+            <span>شغّلها دايماً من</span>
+            <select value={pinned} onChange={(e) => setPinned(e.target.value)}>
+              <option value="">تلقائي</option>
+              {accounts.filter((a) => !blocked.includes(a.id)).map((a) => (
+                <option key={a.id} value={a.id}>{a.displayName}</option>
+              ))}
+            </select>
+          </div>
+          <span className="hint">لا تشغّلها أبداً على{group ? " (ينطبق على كل أجزاء Call of Duty)" : ""}:</span>
+          {accounts.map((a) => (
+            <div key={a.id} className="acct-row">
+              <span className="who">
+                {av(a)} <span className="en">{a.displayName}</span>
+                {owners.includes(a.id) && <span className="tag">يملكها</span>}
+                {!!a.gameBans && <span className="tag warn">عليه حظر لعبة</span>}
+              </span>
+              <button className={`tg ${blocked.includes(a.id) ? "on danger" : ""}`} onClick={() => toggleBlocked(a.id)} aria-pressed={blocked.includes(a.id)} />
+            </div>
+          ))}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -191,7 +263,7 @@ function ArabicAbout({ details }: { details: Details }) {
     <div className="card glass explain">
       <h4><Icon name="sparkle" size={18} /> عن اللعبة</h4>
       {!t ? <p className="hint"><span className="spinner" /> جاري الكتابة بالعربي…</p> : <p className="ar-explain">{t.arabic || details.description}</p>}
-      {t && <small className="hint">{t.ai ? "✨ شرح ساحة الذكي (Claude)." : "مترجم آلياً. لشرح سعودي واضح أضف مفتاح Claude من الإعدادات."}</small>}
+      {t && <small className="hint">{t.ai ? "✨ شرح Rallyport الذكي (Claude)." : "مترجم آلياً. لشرح سعودي واضح أضف مفتاح Claude من الإعدادات."}</small>}
     </div>
   );
 }
@@ -286,7 +358,7 @@ function ModView({ gameTitle, mod, game, store, support, installed, onDone }: { 
       })
       .catch((e) => {
         if (!String(e).includes("Mod Manager Download")) return store.notify(game.key, String(e), "error");
-        store.notify(game.key, "فتحت لك صفحة ملفات المود داخل ساحة: سجّل دخولك في Nexus مرة وحدة، واضغط «Mod Manager Download»، وساحة تثبّته على طول.", "running");
+        store.notify(game.key, "فتحت لك صفحة ملفات المود داخل Rallyport: سجّل دخولك في Nexus مرة وحدة، واضغط «Mod Manager Download»، وRallyport تثبّته على طول.", "running");
         api.openNexus(`${mod.url}?tab=files`);
       });
   };
@@ -335,7 +407,7 @@ function ModView({ gameTitle, mod, game, store, support, installed, onDone }: { 
               ) : (
                 <button className="btn2 glass" onClick={() => api.openExternal(explain.searchUrl)}><Icon name="play" size={16} /> مقاطع شرح على يوتيوب</button>
               )}
-              <small className="hint">{explain.ai ? "✨ شرح ساحة الذكي (Claude) من وصف المود." : "مترجم آلياً. لشرح سعودي واضح أضف مفتاح Claude من الإعدادات."}</small>
+              <small className="hint">{explain.ai ? "✨ شرح Rallyport الذكي (Claude) من وصف المود." : "مترجم آلياً. لشرح سعودي واضح أضف مفتاح Claude من الإعدادات."}</small>
             </>
           )}
         </div>
@@ -356,7 +428,7 @@ function Installed({ mods, external, store, onChange, game }: { mods: InstalledM
     <>
     {external.length > 0 && (
       <>
-        <h3 className="sub-title">مودات ركّبتها بنفسك <small className="hint">اكتشفتها ساحة تلقائياً. التعطيل ينقلها لمجلد جانبي داخل اللعبة بدون حذف.</small></h3>
+        <h3 className="sub-title">مودات ركّبتها بنفسك <small className="hint">اكتشفتها Rallyport تلقائياً. التعطيل ينقلها لمجلد جانبي داخل اللعبة بدون حذف.</small></h3>
         <div className="installed-list">
           {external.map((m) => (
             <div key={m.id} className={"im glass " + (m.enabled ? "" : "off")}>
@@ -379,7 +451,7 @@ function Installed({ mods, external, store, onChange, game }: { mods: InstalledM
         </div>
       </>
     )}
-    {mods.length > 0 && <h3 className="sub-title">مودات ثبّتها ساحة</h3>}
+    {mods.length > 0 && <h3 className="sub-title">مودات ثبّتها Rallyport</h3>}
     <div className="installed-list">
       {mods.map((m) => (
         <div key={m.id} className={`im glass ${m.enabled ? "" : "off"}`}>

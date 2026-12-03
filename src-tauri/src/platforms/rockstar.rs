@@ -71,6 +71,7 @@ impl Platform for Rockstar {
                 app_id: key.clone(),
                 owner_account_id: None,
                 launch_account_id: None,
+                owners: Vec::new(),
                 guarded: false,
                 installed: true,
                 install_dir: Some(folder),

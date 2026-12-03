@@ -27,6 +27,12 @@ pub struct Account {
     pub login_name: Option<String>,
     /// Currently signed in on the platform client.
     pub active: bool,
+    /// Profile picture as a data: URL (Steam's local avatar cache).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
+    /// Game bans on the account (Steam Web API), a hint for block rules.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub game_bans: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -41,7 +47,10 @@ pub struct Game {
     pub owner_account_id: Option<String>,
     /// Account the launcher will switch to before launching (after rules).
     pub launch_account_id: Option<String>,
-    /// Protected by a safety rule (Call of Duty). Launch is refused until it resolves.
+    /// Every account that owns it (may hold more than `owner_account_id`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub owners: Vec<String>,
+    /// Has a block rule (some account is banned in it): the launch is double-checked.
     pub guarded: bool,
     pub installed: bool,
     pub install_dir: Option<String>,
@@ -71,6 +80,7 @@ impl Game {
             app_id: app_id.to_string(),
             owner_account_id: None,
             launch_account_id: None,
+            owners: Vec::new(),
             guarded: false,
             installed: true,
             install_dir: dir,

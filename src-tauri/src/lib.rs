@@ -84,5 +84,5 @@ pub fn run() {
             commands::open_folder,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Saha");
+        .expect("error while running Rallyport");
 }

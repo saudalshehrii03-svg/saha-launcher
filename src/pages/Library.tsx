@@ -109,7 +109,7 @@ export default function Library({ store, nav }: { store: Store; nav: Nav }) {
           <div className="hero-tx">
             <div className="kicker">
               <Badge platform={hero.platform} full />
-              {hero.key === pick ? "🎲 اقتراح ساحة لك اليوم" : `تابع من حيث توقفت · آخر تشغيل ${ago(hero.lastPlayed)}`}
+              {hero.key === pick ? "🎲 اقتراح Rallyport لك اليوم" : `تابع من حيث توقفت · آخر تشغيل ${ago(hero.lastPlayed)}`}
             </div>
             <h1 className="en">{hero.title}</h1>
             <div className="stats">
@@ -167,7 +167,7 @@ function GameCard({ game: g, store, busy, index, onOpen }: { game: Game; store: 
   const sub = isRunning
     ? "● شغّالة الحين"
     : g.guarded && !g.launchAccountId
-      ? "🛡 يحتاج تحديد الحساب المحظور"
+      ? "🛡 ما فيه حساب مسموح لها"
       : acc
         ? `${PLATFORMS[g.platform].name} · ${acc}`
         : ago(g.lastPlayed);
@@ -176,7 +176,7 @@ function GameCard({ game: g, store, busy, index, onOpen }: { game: Game; store: 
     <div className={`gc ${g.installed ? "" : "dim"} ${launching ? "launching" : ""} ${isRunning ? "running" : ""}`} style={{ animationDelay: `${Math.min(index, 20) * 25}ms` }}>
       <Art game={g} kind="cover" art={lib.art[g.key]} custom={settings.customCovers[g.key]} className="poster" onClick={onOpen}>
         <span className="pf"><Badge platform={g.platform} /></span>
-        {g.guarded && <span className="guard" title="محمية بقاعدة الحساب المحظور"><Icon name="shield" size={14} /></span>}
+        {g.guarded && <span className="guard" title="محمية: فيه حساب ممنوع تشتغل عليه"><Icon name="shield" size={14} /></span>}
         {store.modCounts[g.key] && (
           <span className="mod-badge" title="مودات مركّبة (مفعّلة/الكل)">
             <Icon name="puzzle" size={12} /> {num(store.modCounts[g.key][0])}/{num(store.modCounts[g.key][1])}

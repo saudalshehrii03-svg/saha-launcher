@@ -14,7 +14,7 @@ use crate::library::models::Account;
 use crate::settings;
 
 pub fn agent() -> ureq::Agent {
-    ureq::AgentBuilder::new().timeout(Duration::from_secs(10)).user_agent("Saha-Launcher/0.2").build()
+    ureq::AgentBuilder::new().timeout(Duration::from_secs(10)).user_agent("Rallyport/0.3").build()
 }
 
 fn get_json(a: &ureq::Agent, url: &str, query: &[(&str, &str)]) -> Option<Value> {
@@ -37,6 +37,28 @@ pub struct Owned {
 }
 
 pub const OWNED_FILE: &str = "owned.json";
+pub const BANS_FILE: &str = "bans.json";
+
+/// Account id64 -> number of game bans on it (cache).
+pub fn bans_cached() -> HashMap<String, u32> {
+    settings::read_json(BANS_FILE)
+}
+
+/// Game bans per account (GetPlayerBans), a hint so the user knows which account
+/// needs a block rule. Steam doesn't say which game, so the rule stays the user's choice.
+fn sync_bans(a: &ureq::Agent, key: &str, accounts: &[Account]) {
+    let ids: Vec<&str> = accounts.iter().map(|a| a.id.as_str()).collect();
+    let Some(v) = get_json(a, "https://api.steampowered.com/ISteamUser/GetPlayerBans/v1/", &[("key", key), ("steamids", &ids.join(","))]) else {
+        return;
+    };
+    let bans: HashMap<String, u32> = v["players"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|p| Some((p["SteamId"].as_str()?.to_string(), p["NumberOfGameBans"].as_u64()? as u32)))
+        .collect();
+    let _ = settings::write_json(BANS_FILE, &bans);
+}
 
 /// Account id64 -> owned games (cache).
 pub fn owned_cached() -> HashMap<String, Vec<Owned>> {
@@ -50,6 +72,7 @@ pub fn sync_owned(accounts: &[Account]) -> Result<usize> {
         return msg("أضف مفتاح Steam Web API من الإعدادات عشان تظهر كل ألعابك.");
     }
     let a = agent();
+    sync_bans(&a, &key, accounts);
     let mut all = owned_cached();
     let mut ok = 0;
     for acc in accounts {

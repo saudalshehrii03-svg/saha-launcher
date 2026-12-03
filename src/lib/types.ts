@@ -13,6 +13,10 @@ export interface Account {
   loginName?: string;
   /** Currently signed in on the platform client. */
   active: boolean;
+  /** Profile picture (data: URL). */
+  avatar?: string;
+  /** Game bans on the account (Steam Web API). */
+  gameBans?: number;
 }
 
 export interface Game {
@@ -26,7 +30,9 @@ export interface Game {
   ownerAccountId?: string;
   /** Account the launcher switches to before launching (after rules). */
   launchAccountId?: string;
-  /** Protected by the Call of Duty safety rule. */
+  /** Every account that owns it. */
+  owners?: string[];
+  /** Has a block rule: some account must never launch it. */
   guarded: boolean;
   installed: boolean;
   installDir?: string;
@@ -82,8 +88,8 @@ export interface StorageReport {
 export interface Settings {
   /** Game key -> forced account id. */
   pinnedAccounts: Record<string, string>;
-  /** Steam accounts banned in Call of Duty. */
-  codBannedAccounts: string[];
+  /** Rule key (game key, or "group:cod") -> accounts the game never launches on. */
+  blockedAccounts: Record<string, string[]>;
   /** Main Steam account ("" = auto: the one owning the most games). */
   primaryAccount: string;
   favorites: string[];

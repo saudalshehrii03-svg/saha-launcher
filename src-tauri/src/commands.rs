@@ -19,7 +19,7 @@ pub struct AppInfo {
 
 #[tauri::command]
 pub fn app_info() -> AppInfo {
-    AppInfo { name: "Saha", version: env!("CARGO_PKG_VERSION") }
+    AppInfo { name: "Rallyport", version: env!("CARGO_PKG_VERSION") }
 }
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T> {
@@ -292,7 +292,7 @@ pub fn open_nexus(app: AppHandle, url: String) -> Result<()> {
     }
     let handle = app.clone();
     tauri::WebviewWindowBuilder::new(&app, "nexus", tauri::WebviewUrl::External(parsed))
-        .title("Nexus Mods · ساحة")
+        .title("Nexus Mods · Rallyport")
         .inner_size(1180.0, 860.0)
         .on_navigation(move |u| {
             if u.scheme() == "nxm" {

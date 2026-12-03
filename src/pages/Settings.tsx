@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import ThemeEditor from "../components/ThemeEditor";
 import StoragePanel from "../components/StoragePanel";
 import type { Store } from "../lib/useLibrary";
+import { primaryOf, ruleName } from "../lib/accounts";
 import { checkForUpdate, installUpdate } from "../components/UpdateBanner";
 
 export default function Settings({ store }: { store: Store }) {
@@ -47,18 +48,20 @@ export default function Settings({ store }: { store: Store }) {
   useEffect(() => setGridKey(settings.steamgriddbKey), [settings.steamgriddbKey]);
 
   const steamAccounts = lib.accounts.filter((a) => a.platform === "steam");
-  const steamGames = lib.games.filter((g) => g.platform === "steam");
-  // Collapsed by default: protected (CoD) and already-pinned games first, then the rest.
-  const [showAllPins, setShowAllPins] = useState(false);
-  const pinRank = (g: (typeof steamGames)[number]) => (g.guarded ? 0 : settings.pinnedAccounts[g.key] ? 1 : 2);
-  const pinGames = [...steamGames].sort((a, b) => pinRank(a) - pinRank(b) || a.title.localeCompare(b.title));
-
-  const setPinned = (key: string, id: string) => {
-    const pinned = { ...settings.pinnedAccounts };
-    if (id) pinned[key] = id;
-    else delete pinned[key];
-    saveSettings({ ...settings, pinnedAccounts: pinned }, { rescan: true });
+  const primaryId = primaryOf(settings, steamAccounts, lib.games);
+  const accName = (id: string) => steamAccounts.find((a) => a.id === id)?.displayName ?? id;
+  const removePin = (key: string) => {
+    const pins = { ...settings.pinnedAccounts };
+    delete pins[key];
+    saveSettings({ ...settings, pinnedAccounts: pins }, { rescan: true });
   };
+  const removeBlock = (key: string) => {
+    const all = { ...settings.blockedAccounts };
+    delete all[key];
+    saveSettings({ ...settings, blockedAccounts: all }, { rescan: true });
+  };
+  const pinRules = Object.entries(settings.pinnedAccounts);
+  const blockRules = Object.entries(settings.blockedAccounts);
 
   const saveGridKey = async () => {
     await saveSettings({ ...settings, steamgriddbKey: gridKey.trim() });
@@ -120,8 +123,8 @@ export default function Settings({ store }: { store: Store }) {
       <div className="pins glass">
         <div className="pin-row">
           <span>
-            صغّر ساحة لما تبدأ اللعبة، وارجعها لما تقفلها
-            <small className="hint">ساحة تحسب وقت لعبك بنفسها لكل المنصات، حتى اللي ما تعطي وقت اللعب (Epic، Rockstar، Battle.net…).</small>
+            صغّر Rallyport لما تبدأ اللعبة، وارجعها لما تقفلها
+            <small className="hint">Rallyport تحسب وقت لعبك بنفسها لكل المنصات، حتى اللي ما تعطي وقت اللعب (Epic، Rockstar، Battle.net…).</small>
           </span>
           <button className={`tg ${settings.minimizeOnPlay ? "on" : ""}`} onClick={() => saveSettings({ ...settings, minimizeOnPlay: !settings.minimizeOnPlay })} aria-pressed={settings.minimizeOnPlay} />
         </div>
@@ -137,31 +140,37 @@ export default function Settings({ store }: { store: Store }) {
         <button className="btn2 glass" onClick={saveGridKey} disabled={gridKey.trim() === settings.steamgriddbKey}>حفظ وجلب الأغلفة</button>
       </div>
 
-      <h2 className="section-title">حساب مفروض لكل لعبة</h2>
-      <p className="lead">«تلقائي» يعني الحساب اللي يملك اللعبة. الحسابات المحظورة في Call of Duty ما تظهر لألعابها.</p>
-      <div className="pins glass">
-        {(showAllPins ? pinGames : pinGames.slice(0, 1)).map((g) => {
-          const options = steamAccounts.filter((a) => !(g.guarded && settings.codBannedAccounts.includes(a.id)));
-          return (
-            <div key={g.key} className="pin-row">
-              <span className="en">{g.guarded ? "🛡 " : ""}{g.title}</span>
-              <select value={settings.pinnedAccounts[g.key] ?? ""} onChange={(e) => setPinned(g.key, e.target.value)}>
-                <option value="">تلقائي</option>
-                {options.map((a) => (
-                  <option key={a.id} value={a.id}>{a.displayName} ({a.loginName})</option>
-                ))}
+      {steamAccounts.length > 1 && (
+        <>
+          <h2 className="section-title">الحسابات</h2>
+          <p className="lead">Rallyport تختار الحساب لكل لعبة بنفسها. هنا تشوف القواعد اللي أضفتها من صفحات الألعاب وتحذفها.</p>
+          <div className="pins glass">
+            <div className="pin-row">
+              <span>
+                الحساب الأساسي
+                <small className="hint">أي لعبة يملكها تشتغل منه. «تلقائي» = الحساب اللي يملك أكثر ألعاب.</small>
+              </span>
+              <select value={settings.primaryAccount} onChange={(e) => saveSettings({ ...settings, primaryAccount: e.target.value }, { rescan: true })}>
+                <option value="">تلقائي ({accName(primaryId ?? "")})</option>
+                {steamAccounts.map((a) => <option key={a.id} value={a.id}>{a.displayName}</option>)}
               </select>
             </div>
-          );
-        })}
-        {steamGames.length === 0 && <p className="lead">ما فيه ألعاب ستيم.</p>}
-        {pinGames.length > 1 && (
-          <button className="more-btn" onClick={() => setShowAllPins((v) => !v)}>
-            {showAllPins ? "عرض أقل" : `عرض المزيد (${pinGames.length - 1})`}
-            <Icon name="back" size={14} />
-          </button>
-        )}
-      </div>
+            {blockRules.map(([key, ids]) => (
+              <div key={key} className="pin-row">
+                <span>🛡 <span className="en">{ruleName(key, lib.games)}</span> <small className="hint">ما تشتغل أبداً على: {ids.map(accName).join("، ")}</small></span>
+                <button className="btn2 glass" onClick={() => removeBlock(key)}>حذف القاعدة</button>
+              </div>
+            ))}
+            {pinRules.map(([key, id]) => (
+              <div key={key} className="pin-row">
+                <span><span className="en">{ruleName(key, lib.games)}</span> <small className="hint">تشتغل دايماً من: {accName(id)}</small></span>
+                <button className="btn2 glass" onClick={() => removePin(key)}>حذف القاعدة</button>
+              </div>
+            ))}
+            {blockRules.length + pinRules.length === 0 && <p className="hint">ما أضفت قواعد. تقدر تضيفها من صفحة أي لعبة ← «حساب التشغيل».</p>}
+          </div>
+        </>
+      )}
 
       <h2 className="section-title">التخزين</h2>
       <StoragePanel />
@@ -169,7 +178,7 @@ export default function Settings({ store }: { store: Store }) {
       <h2 className="section-title">التحديثات</h2>
       <div className="custom-colors glass">
         <span>الإصدار الحالي: <b className="en">{info}</b></span>
-        <span className="hint">{upd || "ساحة تتحدّث تلقائياً من GitHub، تنبيه يطلع لك لما ينزل تحديث."}</span>
+        <span className="hint">{upd || "Rallyport تتحدّث تلقائياً من GitHub، تنبيه يطلع لك لما ينزل تحديث."}</span>
         <button className="btn2 glass" onClick={checkUpdate}>تحقق الحين</button>
       </div>
     </section>

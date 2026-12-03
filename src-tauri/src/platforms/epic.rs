@@ -75,6 +75,7 @@ impl Platform for Epic {
                 app_id: format!("{}:{}:{}", it.catalog_namespace, it.catalog_item_id, it.app_name),
                 owner_account_id: None,
                 launch_account_id: None,
+                owners: Vec::new(),
                 guarded: false,
                 installed: !it.incomplete && PathBuf::from(&it.install_location).is_dir(),
                 install_dir: Some(it.install_location),

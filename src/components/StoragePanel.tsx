@@ -66,7 +66,7 @@ export default function StoragePanel() {
             </button>
           </div>
         ))}
-        <div className="row"><span>المودات المثبتة (نسخ ساحة)</span><b className="en">{size(r.modsBytes)}</b></div>
+        <div className="row"><span>المودات المثبتة (نسخ Rallyport)</span><b className="en">{size(r.modsBytes)}</b></div>
         <div className="row"><span>صور البروفايل والبوسترات</span><b className="en">{size(r.mediaBytes)}</b></div>
       </div>
     </div>

@@ -64,7 +64,7 @@ export default function ThemeEditor({ store }: { store: Store }) {
       <div className="te-preview" ref={preview} aria-label="معاينة">
         <div className="pv-bg" />
         <div className="pv-side glass">
-          <div className="pv-logo"><span /><b>ساحة</b></div>
+          <div className="pv-logo"><span /><b>Rallyport</b></div>
           {["كل الألعاب", "المفضلة", "المتجر", "المودات"].map((t, i) => (
             <div key={t} className={`pv-item ${i === 0 ? "on" : ""}`}>{t}</div>
           ))}

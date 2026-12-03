@@ -31,7 +31,7 @@ export default function Sidebar({ page, onNavigate, store }: Props) {
       <button className="logo" onClick={() => onNavigate("profile")} title="البروفايل">
         {p.avatar ? <img className="logo-avatar" src={mediaUrl(p.avatar)} alt="" /> : <span className="logo-mark"><Icon name="pad" size={26} /></span>}
         <div>
-          <b>{p.name || "ساحة"}</b>
+          <b>{p.name || "Rallyport"}</b>
           <small>SAHA LAUNCHER</small>
         </div>
       </button>

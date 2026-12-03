@@ -1,23 +1,19 @@
 import { PLATFORMS, num } from "../lib/platforms";
 import type { Store } from "../lib/useLibrary";
+import { ownedCount, primaryOf, ruleName } from "../lib/accounts";
 
 export default function Platforms({ store }: { store: Store }) {
-  const { lib, settings, saveSettings } = store;
+  const { lib, settings } = store;
   const steamAccounts = lib.accounts.filter((a) => a.platform === "steam");
-  const banned = settings.codBannedAccounts;
-  // Auto = account owning the most games (same rule as the backend).
-  const owns = (id: string) => lib.games.filter((g) => g.ownerAccountId === id).length;
-  const primaryId = settings.primaryAccount || [...steamAccounts].sort((x, y) => owns(y.id) - owns(x.id))[0]?.id;
-
-  const toggleBanned = (id: string) => {
-    const next = banned.includes(id) ? banned.filter((b) => b !== id) : [...banned, id];
-    saveSettings({ ...settings, codBannedAccounts: next }, { rescan: true });
-  };
+  const primaryId = primaryOf(settings, steamAccounts, lib.games);
+  /** Rules that block this account, as readable names. */
+  const blockedIn = (id: string) =>
+    Object.entries(settings.blockedAccounts).filter(([, ids]) => ids.includes(id)).map(([k]) => ruleName(k, lib.games));
 
   return (
     <section>
       <h1 className="page-title">المنصات والحسابات</h1>
-      <p className="lead">ساحة تكتشف المنصات المثبتة على جهازك تلقائياً وتجمع ألعابها في مكتبة وحدة.</p>
+      <p className="lead">Rallyport تكتشف المنصات المثبتة على جهازك تلقائياً وتجمع ألعابها في مكتبة وحدة.</p>
 
       <div className="lg">
         {lib.platforms.map((p) => (
@@ -40,40 +36,38 @@ export default function Platforms({ store }: { store: Store }) {
         ))}
       </div>
 
-      <h2 className="section-title">حسابات ستيم</h2>
+      <h2 className="section-title">حساباتك في ستيم</h2>
       <p className="lead">
-        كل لعبة تشتغل من «الحساب الأساسي» إذا يملكها، وإلا من الحساب اللي يملكها، وساحة تبدّل تلقائياً. Call of Duty ما تشتغل أبداً على الحساب المحظور. لازم كل حساب يكون مسجّل دخوله مرة في ستيم بخيار «تذكرني».
+        Rallyport لقت هذي الحسابات على جهازك بنفسها، وتعرف وش يملك كل حساب. لما تشغّل لعبة تبدّل للحساب اللي يملكها تلقائياً، بدون كلمة مرور.
       </p>
       <div className="accounts">
         {steamAccounts.map((a) => {
-          const owned = lib.games.filter((g) => g.ownerAccountId === a.id).length;
-          const isBanned = banned.includes(a.id);
-          const isPrimary = primaryId === a.id;
+          const blocked = blockedIn(a.id);
           return (
-            <div key={a.id} className={`acc glass ${isBanned ? "banned" : ""}`}>
-              <div className="av">{a.displayName.slice(0, 1).toUpperCase()}</div>
+            <div key={a.id} className="acc glass">
+              {a.avatar ? <img className="av" src={a.avatar} alt="" /> : <div className="av">{a.displayName.slice(0, 1).toUpperCase()}</div>}
               <div className="acc-info">
                 <b>
-                  {a.displayName} {a.active && <span className="tag ok">مسجّل الآن</span>} {isPrimary && <span className="tag primary">★ الأساسي</span>}
+                  <span className="en">{a.displayName}</span>
+                  {a.active && <span className="tag ok">مسجّل الآن</span>}
+                  {primaryId === a.id && steamAccounts.length > 1 && <span className="tag primary">الأساسي</span>}
+                  {!!a.gameBans && <span className="tag warn" title="ستيم يقول إن على الحساب حظر في لعبة. افتح صفحة اللعبة واختر «لا تشغّلها على هذا الحساب».">عليه حظر لعبة</span>}
                 </b>
-                <small className="en">{a.loginName} · {num(owned)} لعبة مثبتة</small>
+                <small>
+                  يملك {num(ownedCount(lib.games, a.id))} لعبة
+                  {blocked.length > 0 && <> · ممنوع في: {blocked.join("، ")}</>}
+                </small>
               </div>
-              {!isPrimary && (
-                <button className="btn2 glass" onClick={() => saveSettings({ ...settings, primaryAccount: a.id }, { rescan: true })}>
-                  اجعله الأساسي
-                </button>
-              )}
-              <label className="ban">
-                <span>محظور في Call of Duty</span>
-                <button className={`tg ${isBanned ? "on danger" : ""}`} onClick={() => toggleBanned(a.id)} aria-pressed={isBanned} />
-              </label>
             </div>
           );
         })}
-        {steamAccounts.length === 0 && <p className="lead">ما لقينا حسابات ستيم مسجّلة على الجهاز.</p>}
+        {steamAccounts.length === 0 && <p className="lead">ما لقينا حسابات ستيم على الجهاز. سجّل دخولك في ستيم مرة وحدة بخيار «تذكرني».</p>}
       </div>
-      {steamAccounts.length > 0 && banned.length === 0 && (
-        <div className="notice">🛡 قاعدة الأمان: حدّد الحساب المحظور، وCall of Duty ما تشتغل أبداً عليه. لين تحدده، تشغيلها مقفل.</div>
+      {steamAccounts.length > 1 && (
+        <div className="notice">
+          💡 تبي لعبة ما تشتغل أبداً على حساب معيّن (مثلاً محظور فيها)؟ افتح صفحة اللعبة ← «حساب التشغيل».
+          {!settings.steamApiKey && " ولو تبي Rallyport تعرف كل ألعاب حساباتك حتى غير المثبتة، أضف مفتاح Steam Web API من الإعدادات."}
+        </div>
       )}
     </section>
   );

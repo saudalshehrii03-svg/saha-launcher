@@ -43,7 +43,11 @@ pub struct Profile {
 pub struct Settings {
     /// Game key -> account id that must be used for it ("forced account per game").
     pub pinned_accounts: HashMap<String, String>,
-    /// Steam accounts banned in Call of Duty. CoD never launches on these.
+    /// Rule key (game key, or "group:cod" for every Call of Duty) -> accounts the game
+    /// must never launch on (the account is banned in that game).
+    pub blocked_accounts: HashMap<String, Vec<String>>,
+    /// Old (v0.2) Call of Duty ban list, moved into `blocked_accounts` on load.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub cod_banned_accounts: Vec<String>,
     /// Main Steam account: every game it owns launches on it (CoD rule still applies).
     /// Empty = the account that owns the most games.
@@ -73,6 +77,7 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             pinned_accounts: HashMap::new(),
+            blocked_accounts: HashMap::new(),
             cod_banned_accounts: Vec::new(),
             primary_account: String::new(),
             favorites: Vec::new(),
@@ -116,8 +121,27 @@ pub fn write_json<T: Serialize>(name: &str, value: &T) -> Result<()> {
     Ok(())
 }
 
+impl Settings {
+    /// Moves settings from older versions into their current place.
+    pub fn migrate(&mut self) {
+        if !self.cod_banned_accounts.is_empty() {
+            let list = self.blocked_accounts.entry(crate::accounts::rules::COD_GROUP.to_string()).or_default();
+            for id in self.cod_banned_accounts.drain(..) {
+                if !list.contains(&id) {
+                    list.push(id);
+                }
+            }
+        }
+    }
+}
+
 pub fn load() -> Settings {
-    read_json("settings.json")
+    let mut s: Settings = read_json("settings.json");
+    if !s.cod_banned_accounts.is_empty() {
+        s.migrate();
+        let _ = save(&s);
+    }
+    s
 }
 
 pub fn save(s: &Settings) -> Result<()> {

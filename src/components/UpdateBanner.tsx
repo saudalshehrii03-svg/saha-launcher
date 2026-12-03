@@ -43,7 +43,7 @@ export default function UpdateBanner() {
       <Icon name="sparkle" />
       <div>
         <b>تحديث جديد · {update.version}</b>
-        <small>{err || (pct === null ? "ميزات جديدة جاهزة. التحديث يتركّب ويعيد تشغيل ساحة." : `جاري التنزيل… ${pct}%`)}</small>
+        <small>{err || (pct === null ? "ميزات جديدة جاهزة. التحديث يتركّب ويعيد تشغيل Rallyport." : `جاري التنزيل… ${pct}%`)}</small>
       </div>
       <button
         className="play small"

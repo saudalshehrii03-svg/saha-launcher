@@ -1,7 +1,8 @@
 [package]
 name = "saha-launcher"
 version = "0.2.3"
-description = "Saha: one launcher for every game library, account and mod"
+description = "Rallyport: one launcher for every game library, account and mod"
+license = "MIT"
 edition = "2021"
 
 [lib]

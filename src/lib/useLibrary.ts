@@ -10,7 +10,7 @@ export type Filter = PlatformId | "all" | "favorites" | "hidden";
 const EMPTY: Library = { platforms: [], accounts: [], games: [], art: {} };
 export const DEFAULT_SETTINGS: Settings = {
   pinnedAccounts: {},
-  codBannedAccounts: [],
+  blockedAccounts: {},
   primaryAccount: "",
   favorites: [],
   hidden: [],

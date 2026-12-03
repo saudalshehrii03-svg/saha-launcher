@@ -105,7 +105,7 @@ export default function App() {
         const domain = url.slice(6).split("/")[0].toLowerCase();
         const key = nexusGames.get(domain);
         if (!key) {
-          notify("mods", "افتح صفحة مودات اللعبة في ساحة مرة وحدة، ثم اضغط Mod Manager Download من جديد.", "error");
+          notify("mods", "افتح صفحة مودات اللعبة في Rallyport مرة وحدة، ثم اضغط Mod Manager Download من جديد.", "error");
           continue;
         }
         notify(key, "استلمت المود من Nexus…", "running");

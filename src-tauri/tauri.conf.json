@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Saha",
+  "productName": "Rallyport",
   "version": "0.2.3",
   "identifier": "app.saha.launcher",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "ساحة · Saha",
+        "title": "Rallyport",
         "width": 1440,
         "height": 900,
         "minWidth": 1100,

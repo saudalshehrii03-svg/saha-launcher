@@ -70,8 +70,17 @@ pub fn read_accounts(inst: &Install) -> Vec<Account> {
             display_name: u.str("PersonaName").or(u.str("AccountName")).unwrap_or(id).to_string(),
             login_name: u.str("AccountName").map(str::to_string),
             active: active.is_some() && id32(id) == active,
+            avatar: avatar(inst, id),
+            game_bans: crate::online::bans_cached().get(id).copied(),
         })
         .collect()
+}
+
+/// Steam keeps every signed-in account's picture in config/avatarcache/<id64>.png.
+fn avatar(inst: &Install, id64: &str) -> Option<String> {
+    use base64::Engine;
+    let bytes = std::fs::read(inst.root.join("config/avatarcache").join(format!("{id64}.png"))).ok()?;
+    (bytes.len() < 512 * 1024).then(|| format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
 }
 
 fn libraries(inst: &Install) -> Vec<PathBuf> {
@@ -161,9 +170,10 @@ pub fn scan(inst: &Install, accounts: &[Account]) -> Vec<Game> {
                 title: title.to_string(),
                 platform: PlatformId::Steam,
                 app_id: appid.to_string(),
+                owners: owner.iter().cloned().collect(),
                 owner_account_id: owner,
                 launch_account_id: None,
-                guarded: rules::is_cod(title),
+                guarded: rules::guarded(&settings, &format!("steam:{appid}"), title),
                 installed: flags & 4 != 0,
                 install_dir: m
                     .str("installdir")
@@ -187,6 +197,9 @@ pub fn scan(inst: &Install, accounts: &[Account]) -> Vec<Game> {
         for o in owned.get(&acc.id).into_iter().flatten() {
             let appid = o.app_id.to_string();
             if let Some(g) = games.iter_mut().find(|g| g.app_id == appid) {
+                if !g.owners.contains(&acc.id) {
+                    g.owners.push(acc.id.clone());
+                }
                 g.playtime_minutes = g.playtime_minutes.max(Some(o.playtime).filter(|p| *p > 0));
                 g.last_played = g.last_played.max(Some(o.last_played).filter(|p| *p > 0));
                 continue;
@@ -194,14 +207,16 @@ pub fn scan(inst: &Install, accounts: &[Account]) -> Vec<Game> {
             if SKIP_APPS.contains(&appid.as_str()) {
                 continue;
             }
+            let key = format!("steam:{appid}");
             games.push(Game {
-                key: format!("steam:{appid}"),
+                guarded: rules::guarded(&settings, &key, &o.name),
+                key,
                 title: o.name.clone(),
                 platform: PlatformId::Steam,
                 app_id: appid,
                 owner_account_id: Some(acc.id.clone()),
                 launch_account_id: None,
-                guarded: rules::is_cod(&o.name),
+                owners: vec![acc.id.clone()],
                 installed: false,
                 install_dir: None,
                 size_bytes: None,
@@ -320,12 +335,12 @@ impl Steam {
         }
 
         // Final guard right before launch: re-read who is actually signed in.
-        if rules::is_cod(&game.title) {
+        let banned = rules::blocked(&settings, &game.key, &game.title);
+        if !banned.is_empty() {
             let active = active_user32();
-            let ok = target.is_some_and(|t| id32(&t.id) == active)
-                && !settings.cod_banned_accounts.iter().any(|b| id32(b) == active);
+            let ok = target.is_some_and(|t| id32(&t.id) == active) && !banned.iter().any(|b| id32(b) == active);
             if !ok {
-                return msg("أُلغي التشغيل: الحساب المسجّل في ستيم ليس الحساب الآمن لـ Call of Duty.");
+                return msg(format!("أُلغي التشغيل: الحساب المسجّل في ستيم ممنوع لـ {}.", game.title));
             }
         }
 

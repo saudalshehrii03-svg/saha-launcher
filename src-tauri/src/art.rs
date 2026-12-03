@@ -36,7 +36,7 @@ pub fn cached() -> HashMap<String, Art> {
 }
 
 fn agent() -> ureq::Agent {
-    ureq::AgentBuilder::new().timeout(Duration::from_secs(10)).user_agent("Saha-Launcher").build()
+    ureq::AgentBuilder::new().timeout(Duration::from_secs(10)).user_agent("Rallyport").build()
 }
 
 fn norm(s: &str) -> String {
