@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAlerts } from "./lib/alerts";
+import { useGamepad } from "./lib/gamepad";
 import { onOpenUrl, getCurrent } from "@tauri-apps/plugin-deep-link";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
@@ -11,6 +12,7 @@ export async function toggleFullscreen(force?: boolean) {
 }
 import Sidebar, { type PageId } from "./components/Sidebar";
 import LaunchToast from "./components/LaunchToast";
+import WindowControls from "./components/WindowControls";
 import UpdateBanner from "./components/UpdateBanner";
 import Library from "./pages/Library";
 import Platforms from "./pages/Platforms";
@@ -91,6 +93,7 @@ export default function App() {
   }, []);
   const store = useLibrary();
   useAlerts(store);
+  useGamepad();
   const theme = store.settings.theme;
   useEffect(() => applyTheme(theme), [theme]);
   useEffect(() => {
@@ -132,6 +135,8 @@ export default function App() {
 
   const page = view.page;
   return (
+    <>
+    <WindowControls />
     <div className="shell">
       <div className="ambient" aria-hidden />
       <Sidebar page={page} onNavigate={(p) => nav.go({ page: p } as View)} store={store} />
@@ -147,5 +152,6 @@ export default function App() {
       <LaunchToast store={store} />
       <UpdateBanner />
     </div>
+    </>
   );
 }

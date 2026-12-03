@@ -12,6 +12,7 @@ export const api = {
   syncOwned: () => invoke<number>("sync_owned"),
   gameDetails: (title: string, steamAppId?: number) => invoke<Details>("game_details", { title, steamAppId: steamAppId ?? null }),
   storeFeatured: () => invoke<Record<string, StoreItem[]>>("store_featured"),
+  storeCategory: (id: string) => invoke<StoreItem[]>("store_category", { id }),
   storeSearch: (term: string) => invoke<StoreItem[]>("store_search", { term }),
   launchGame: (key: string) => invoke<void>("launch_game", { key }),
   getSettings: () => invoke<Settings>("get_settings"),
@@ -36,6 +37,9 @@ export const api = {
   modsCounts: () => invoke<Record<string, [number, number]>>("mods_counts"),
   modExplain: (name: string, game: string, summary: string, description: string) =>
     invoke<{ arabic: string; ai: boolean; video?: { id: string; title: string; url: string }; searchUrl: string }>("mod_explain", { name, game, summary, description }),
+  /** Epic store inside Rallyport (claim free games). */
+  openEpic: (url: string) => invoke<void>("open_epic", { url }),
+  gameShots: (platform: string, appId: string, title: string) => invoke<{ files: string[]; dirs: string[] }>("game_shots", { platform, appId, title }),
   freeGames: () => invoke<FreeGame[]>("free_games"),
   wishlistPrices: (ids: number[]) => invoke<StoreItem[]>("wishlist_prices", { ids }),
   openFolder: (path: string) => invoke<void>("open_folder", { path }),

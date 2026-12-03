@@ -17,6 +17,8 @@ const PATHS: Record<string, string> = {
   puzzle: "M10 3a2 2 0 0 1 4 0v2h4v4h-2a2 2 0 0 0 0 4h2v4h-4v-2a2 2 0 0 0-4 0v2H6v-4h2a2 2 0 0 0 0-4H6V5h4z",
   x: "M6 6l12 12M18 6 6 18",
   plus: "M12 5v14M5 12h14",
+  minimize: "M6 12h12",
+  restore: "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5",
   check: "M5 12l5 5 9-10",
   heart: "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z",
   eyeOff: "M3 3l18 18M10.6 6.1A9.6 9.6 0 0 1 12 6c5 0 9 6 9 6a15 15 0 0 1-2.6 3.2M6.6 6.6C4.3 8.1 3 12 3 12s4 6 9 6c1.4 0 2.7-.4 3.9-1",
@@ -80,6 +82,8 @@ export function Art({ game, kind, art, custom, className, children, onClick }: {
     <div
       className={className}
       onClick={onClick}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={onClick ? (e) => e.key === "Enter" && onClick() : undefined}
       style={{ background: `linear-gradient(160deg, hsl(${hue} 10% 15%), hsl(${hue} 8% 6%) 70%, #000)` }}
     >
       {mine.length > 0 ? (
@@ -96,7 +100,7 @@ export function Art({ game, kind, art, custom, className, children, onClick }: {
 /** File picker button for images (GIF/WebP animations allowed). */
 export function ImagePick({ label, multiple, onPick, className = "btn2 glass" }: { label: React.ReactNode; multiple?: boolean; onPick: (paths: string[]) => void; className?: string }) {
   return (
-    <label className={className} style={{ cursor: "pointer" }}>
+    <label className={className} style={{ cursor: "pointer" }} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget.querySelector("input") as HTMLInputElement | null)?.click()}>
       {label}
       <input
         type="file"

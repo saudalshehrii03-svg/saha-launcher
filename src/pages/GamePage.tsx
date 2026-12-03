@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Art, Badge, Icon, ImagePick } from "../components/ui";
 import { api, mediaUrl, nexusGames } from "../lib/api";
-import { ago, gb, hours, num } from "../lib/platforms";
+import { PLATFORMS, ago, gb, hours, num } from "../lib/platforms";
 import type { Details, ExternalMod, Game, GameStatus, InstalledMod, ModInfo, ModSupport } from "../lib/types";
 import type { Store } from "../lib/useLibrary";
 import { STATUS } from "../lib/collections";
@@ -73,7 +73,7 @@ export default function GamePage({ store, nav, view, game }: { store: Store; nav
           <div className="gp-actions">
             {game ? (
               <button className="play" disabled={busy} onClick={() => store.play(game.key)}>
-                <Icon name={game.installed ? "play" : "download"} size={22} /> {game.installed ? "العب الآن" : "ثبّت عبر ستيم"}
+                <Icon name={game.installed ? "play" : "download"} size={22} /> {game.installed ? "العب الآن" : `ثبّت عبر ${PLATFORMS[game.platform].name}`}
               </button>
             ) : (
               steamId && (
@@ -268,6 +268,35 @@ function AccountPanel({ game, store }: { game: Game; store: Store }) {
   );
 }
 
+/** The player's own screenshots (Steam F12 + Xbox Game Bar), with a big viewer. */
+function MyShots({ game }: { game: Game }) {
+  const [shots, setShots] = useState<{ files: string[]; dirs: string[] } | null>(null);
+  const [view, setView] = useState<number | null>(null);
+  useEffect(() => {
+    api.gameShots(game.platform, game.appId, game.title).then(setShots).catch(() => setShots(null));
+  }, [game.platform, game.appId, game.title]);
+  if (!shots?.files.length) return null;
+  const n = shots.files.length;
+  return (
+    <div className="my-shots">
+      <div className="row-head">
+        <h3><Icon name="image" size={18} /> لقطاتك ({num(n)})</h3>
+        <button className="more-btn" onClick={() => api.openFolder(shots.dirs[0])}>افتح المجلد <Icon name="external" size={14} /></button>
+      </div>
+      <div className="shots">
+        {shots.files.map((f, i) => <img key={f} src={mediaUrl(f)} alt="" loading="lazy" tabIndex={0} onClick={() => setView(i)} onKeyDown={(e) => e.key === "Enter" && setView(i)} />)}
+      </div>
+      {view !== null && (
+        <div className="modal-back shot-view" onClick={() => setView(null)} data-pad-trap ref={(el) => el?.addEventListener("pad-close", () => setView(null), { once: true })}>
+          <button className="icon-btn glass" onClick={(e) => { e.stopPropagation(); setView((view + 1) % n); }} title="التالية"><Icon name="back" /></button>
+          <img src={mediaUrl(shots.files[view])} alt="" />
+          <button className="icon-btn glass flip" onClick={(e) => { e.stopPropagation(); setView((view - 1 + n) % n); }} title="السابقة"><Icon name="back" /></button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Info({ details, game, store }: { details: Details | null; game?: Game; store: Store }) {
   if (!details) return <div className="loading glass"><span className="spinner" /> جاري جلب معلومات اللعبة…</div>;
   const custom = game ? store.settings.customCovers[game.key] ?? [] : [];
@@ -283,6 +312,7 @@ function Info({ details, game, store }: { details: Details | null; game?: Game; 
       <div className="col">
         <ArabicAbout details={details} />
         {details.description && <p className="desc glass">{details.description}</p>}
+        {game && <MyShots game={game} />}
         {details.screenshots.length > 0 && (
           <div className="shots">
             {details.screenshots.map((s) => <img key={s} src={s} alt="" loading="lazy" />)}

@@ -58,6 +58,11 @@ pub async fn store_featured() -> Result<HashMap<String, Vec<StoreItem>>> {
 }
 
 #[tauri::command]
+pub async fn store_category(id: String) -> Result<Vec<StoreItem>> {
+    blocking(move || online::category(&id)).await
+}
+
+#[tauri::command]
 pub async fn store_search(term: String) -> Result<Vec<StoreItem>> {
     blocking(move || online::search(&term)).await
 }
@@ -326,4 +331,39 @@ pub fn open_nexus(app: AppHandle, url: String) -> Result<()> {
         .build()
         .map_err(|e| Error::Msg(e.to_string()))?;
     Ok(())
+}
+
+/// Epic store page in a window inside Rallyport (claim free games, sign in once; cookies are kept).
+#[tauri::command]
+pub fn open_epic(app: AppHandle, url: String) -> Result<()> {
+    use tauri::Manager;
+    if !url.starts_with("https://store.epicgames.com/") {
+        return msg("رابط غير مسموح.");
+    }
+    let parsed: tauri::Url = url.parse().map_err(|_| Error::Msg("رابط غير صالح.".into()))?;
+    if let Some(w) = app.get_webview_window("epic") {
+        let _ = w.navigate(parsed);
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+        return Ok(());
+    }
+    tauri::WebviewWindowBuilder::new(&app, "epic", tauri::WebviewUrl::External(parsed))
+        .title("Epic Games Store · Rallyport")
+        .inner_size(1280.0, 880.0)
+        .on_navigation(|u| matches!(u.scheme(), "https" | "about"))
+        .build()
+        .map_err(|e| Error::Msg(e.to_string()))?;
+    Ok(())
+}
+
+/// The player's own screenshots of a game (Steam + Xbox Game Bar).
+#[tauri::command]
+pub async fn game_shots(app: AppHandle, platform: crate::library::models::PlatformId, app_id: String, title: String) -> Result<crate::shots::Shots> {
+    use tauri::Manager;
+    let game = crate::library::models::Game::installed(platform, &app_id, &title, &app_id, None);
+    let shots = blocking(move || crate::shots::find(&game)).await?;
+    for d in &shots.dirs {
+        let _ = app.asset_protocol_scope().allow_directory(d, false);
+    }
+    Ok(shots)
 }

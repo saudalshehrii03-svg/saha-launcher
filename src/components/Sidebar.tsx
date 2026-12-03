@@ -32,7 +32,7 @@ export default function Sidebar({ page, onNavigate, store }: Props) {
         {p.avatar ? <img className="logo-avatar" src={mediaUrl(p.avatar)} alt="" /> : <span className="logo-mark"><Icon name="pad" size={26} /></span>}
         <div>
           <b>{p.name || "Rallyport"}</b>
-          <small>SAHA LAUNCHER</small>
+          <small>RALLYPORT</small>
         </div>
       </button>
       <nav>

@@ -300,6 +300,9 @@ pub struct StoreItem {
     pub image: String,
     pub price: Option<String>,
     pub discount: u64,
+    /// Players in game right now (most-played list).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub players: Option<u64>,
 }
 
 fn header(id: u64) -> String {
@@ -337,6 +340,7 @@ pub fn featured() -> HashMap<String, Vec<StoreItem>> {
                                 image: i["header_image"].as_str().map(str::to_string).unwrap_or_else(|| header(id)),
                                 price: price_str(i["final_price"].as_u64(), i["currency"].as_str().unwrap_or("SAR")),
                                 discount: i["discount_percent"].as_u64().unwrap_or(0),
+                                players: None,
                             })
                         })
                         .collect()
@@ -362,11 +366,129 @@ pub fn search(term: &str) -> Vec<StoreItem> {
                         image: header(id),
                         price: price_str(i["price"]["final"].as_u64(), i["price"]["currency"].as_str().unwrap_or("SAR")),
                         discount: 0,
+                        players: None,
                     })
                 })
                 .collect()
         })
         .unwrap_or_default()
+}
+
+// ---------- store categories ----------
+
+/// Category id -> Steam store search query (`search/results/?infinite=1&...`).
+/// Tag ids are Steam's public tag numbers.
+fn category_query(id: &str) -> Option<&'static str> {
+    Some(match id {
+        "top_sellers" => "filter=topsellers",
+        "popular_new" => "filter=popularnew",
+        "specials" => "specials=1&filter=topsellers",
+        "top_rated" => "sort_by=Reviews_DESC&filter=topsellers",
+        "aaa" => "filter=topsellers&untags=492,113",
+        "indie" => "tags=492&filter=topsellers",
+        "souls" => "tags=29482&filter=topsellers",
+        "open_world" => "tags=1695&filter=topsellers",
+        "coop" => "tags=1685&filter=topsellers",
+        "horror" => "tags=1667&filter=topsellers",
+        "story" => "tags=1742&filter=topsellers",
+        "rpg" => "tags=122&filter=topsellers",
+        "fps" => "tags=1663&filter=topsellers",
+        "racing" => "tags=699&filter=topsellers",
+        "sports" => "tags=701&filter=topsellers",
+        "strategy" => "tags=9&filter=topsellers",
+        "survival" => "tags=1662&filter=topsellers",
+        "roguelike" => "tags=3959&filter=topsellers",
+        "simulation" => "tags=599&filter=topsellers",
+        "free" => "tags=113&filter=topsellers",
+        "arabic" => "supportedlang=arabic&filter=topsellers",
+        _ => return None,
+    })
+}
+
+fn cache() -> &'static std::sync::Mutex<HashMap<String, (std::time::Instant, Vec<StoreItem>)>> {
+    static C: OnceLock<std::sync::Mutex<HashMap<String, (std::time::Instant, Vec<StoreItem>)>>> = OnceLock::new();
+    C.get_or_init(Default::default)
+}
+
+/// One store category, cached for 30 minutes.
+pub fn category(id: &str) -> Vec<StoreItem> {
+    if let Some((at, items)) = cache().lock().ok().and_then(|c| c.get(id).cloned()) {
+        if at.elapsed() < Duration::from_secs(1800) && !items.is_empty() {
+            return items;
+        }
+    }
+    let items = if id == "most_played" { most_played() } else { category_query(id).map(search_page).unwrap_or_default() };
+    if let Ok(mut c) = cache().lock() {
+        c.insert(id.to_string(), (std::time::Instant::now(), items.clone()));
+    }
+    items
+}
+
+fn search_page(query: &str) -> Vec<StoreItem> {
+    let url = format!("https://store.steampowered.com/search/results/?infinite=1&start=0&count=48&cc=SA&l=arabic&category1=998&{query}");
+    let Some(v) = agent().get(&url).call().ok().and_then(|r| r.into_json::<Value>().ok()) else { return Vec::new() };
+    parse_search_html(v["results_html"].as_str().unwrap_or_default())
+}
+
+fn between<'a>(s: &'a str, start: &str, end: &str) -> Option<&'a str> {
+    let i = s.find(start)? + start.len();
+    let j = s[i..].find(end)? + i;
+    Some(&s[i..j])
+}
+
+fn unescape(s: &str) -> String {
+    s.replace("&amp;", "&").replace("&#39;", "'").replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">").trim().to_string()
+}
+
+/// Rows of Steam's search results HTML -> items (bundles and packages skipped).
+fn parse_search_html(html: &str) -> Vec<StoreItem> {
+    let mut out: Vec<StoreItem> = Vec::new();
+    for row in html.split("data-ds-appid=\"").skip(1) {
+        let Some(id) = row.split('"').next().and_then(|v| v.parse::<u64>().ok()) else { continue };
+        let row = row.split("data-ds-appid=").next().unwrap_or(row);
+        let Some(name) = between(row, "<span class=\"title\">", "</span>") else { continue };
+        if out.iter().any(|i| i.app_id == id) {
+            continue;
+        }
+        let discount = between(row, "discount_pct\">", "<").and_then(|d| d.trim().trim_start_matches('-').trim_end_matches('%').parse().ok()).unwrap_or(0);
+        let price = between(row, "discount_final_price", "</div>")
+            .and_then(|p| p.split('>').nth(1))
+            .map(unescape)
+            .filter(|p| !p.is_empty())
+            .map(|p| if p.to_lowercase().starts_with("free") { "مجانية".into() } else { p });
+        out.push(StoreItem { app_id: id, name: unescape(name), image: header(id), price, discount, players: None });
+    }
+    out
+}
+
+/// Steam's live most-played chart, with how many are playing right now.
+fn most_played() -> Vec<StoreItem> {
+    let a = agent();
+    let Some(v) = get_json(&a, "https://api.steampowered.com/ISteamChartsService/GetMostPlayedGames/v1/", &[]) else { return Vec::new() };
+    let ids: Vec<u64> = v["response"]["ranks"].as_array().into_iter().flatten().filter_map(|r| r["appid"].as_u64()).take(24).collect();
+    let items: Vec<Option<StoreItem>> = std::thread::scope(|s| {
+        let hs: Vec<_> = ids
+            .iter()
+            .map(|&id| {
+                let a = a.clone();
+                s.spawn(move || {
+                    let d = get_json(&a, "https://store.steampowered.com/api/appdetails", &[("appids", &id.to_string()), ("cc", "SA"), ("l", "arabic")])?;
+                    let d = &d[id.to_string()]["data"];
+                    let p = &d["price_overview"];
+                    Some(StoreItem {
+                        app_id: id,
+                        name: d["name"].as_str()?.to_string(),
+                        image: d["header_image"].as_str().map(str::to_string).unwrap_or_else(|| header(id)),
+                        price: if d["is_free"].as_bool() == Some(true) { Some("مجانية".into()) } else { p["final_formatted"].as_str().map(str::to_string) },
+                        discount: p["discount_percent"].as_u64().unwrap_or(0),
+                        players: players(&a, id),
+                    })
+                })
+            })
+            .collect();
+        hs.into_iter().map(|h| h.join().ok().flatten()).collect()
+    });
+    items.into_iter().flatten().collect()
 }
 
 /// Current Steam price of wishlist games (one request for all of them).
@@ -388,6 +510,7 @@ pub fn wishlist_prices(ids: &[u64]) -> Vec<StoreItem> {
                 image: header(*id),
                 price: p["final_formatted"].as_str().map(str::to_string).or_else(|| price_str(p["final"].as_u64(), p["currency"].as_str().unwrap_or("SAR"))),
                 discount: p["discount_percent"].as_u64().unwrap_or(0),
+                players: None,
             }
         })
         .collect()
@@ -477,6 +600,24 @@ mod tests {
         println!("page images={} desc={}", p.images.len(), p.description.chars().take(80).collect::<String>());
     }
 }
+#[cfg(test)]
+mod store_tests {
+    #[test]
+    fn parses_search_rows() {
+        let html = r#"<a href="https://store.steampowered.com/app/1245620/ELDEN_RING/" data-ds-appid="1245620" class="search_result_row">
+          <div class="search_name"><span class="title">ELDEN RING &amp; Co</span></div>
+          <div class="discount_block search_discount_block" data-price-final="12345"><div class="discount_pct">-40%</div>
+          <div class="discount_prices"><div class="discount_original_price">SAR 249.00</div><div class="discount_final_price">SAR 149.40</div></div></div></a>
+          <a data-ds-appid="1,2,3" class="search_result_row"><span class="title">Bundle</span></a>
+          <a data-ds-appid="730" class="search_result_row"><span class="title">Counter-Strike 2</span>
+          <div class="discount_prices"><div class="discount_final_price free">Free</div></div></a>"#;
+        let items = super::parse_search_html(html);
+        assert_eq!(items.len(), 2);
+        assert_eq!((items[0].app_id, items[0].name.as_str(), items[0].discount, items[0].price.as_deref()), (1245620, "ELDEN RING & Co", 40, Some("SAR 149.40")));
+        assert_eq!(items[1].price.as_deref(), Some("مجانية"));
+    }
+}
+
 #[cfg(test)]
 mod live_extra {
     #[test]

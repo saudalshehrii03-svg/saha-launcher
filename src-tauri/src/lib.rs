@@ -22,6 +22,7 @@ mod mods;
 mod online;
 mod platforms;
 mod settings;
+mod shots;
 mod storage;
 mod sys;
 mod tracker;
@@ -62,6 +63,7 @@ pub fn run() {
             commands::game_details,
             commands::store_featured,
             commands::store_search,
+            commands::store_category,
             commands::launch_game,
             commands::get_settings,
             commands::save_settings,
@@ -83,6 +85,8 @@ pub fn run() {
             commands::ai_test_key,
             commands::open_nexus,
             commands::open_folder,
+            commands::open_epic,
+            commands::game_shots,
             commands::free_games,
             commands::wishlist_prices,
         ])

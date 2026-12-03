@@ -152,7 +152,7 @@ export interface Details {
   deals: Deal[];
 }
 
-export interface StoreItem { appId: number; name: string; image: string; price?: string; discount: number }
+export interface StoreItem { appId: number; name: string; image: string; price?: string; discount: number; players?: number }
 
 export interface ModInfo {
   modId: number;

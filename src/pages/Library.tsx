@@ -7,18 +7,53 @@ import type { Filter, Store } from "../lib/useLibrary";
 import { SMART, statusLabel } from "../lib/collections";
 import { open } from "@tauri-apps/plugin-dialog";
 
-/** Pick any .exe and add it to the library. */
-async function addGame(store: Store) {
+/** Pick any .exe (or shortcut); the name is confirmed in an in-app dialog. */
+async function pickGame(): Promise<string | null> {
   const exe = await open({ multiple: false, directory: false, filters: [{ name: "Game", extensions: ["exe", "bat", "lnk", "url"] }] }).catch(() => null);
-  if (typeof exe !== "string") return;
-  const file = exe.split(/[\\/]/).pop() ?? exe;
-  const title = window.prompt("اسم اللعبة", file.replace(/\.[^.]+$/, ""))?.trim();
-  if (!title) return;
-  const id = `${Date.now().toString(36)}`;
-  await store.saveSettings({ ...store.settings, customGames: [...store.settings.customGames, { id, title, exe, args: "" }] }, { rescan: true });
-  store.notify(`custom:${id}`, `أضفت «${title}» للمكتبة`, "done");
+  return typeof exe === "string" ? exe : null;
 }
-import { toggleFullscreen, type Nav } from "../App";
+
+function AddGameDialog({ exe, store, onClose }: { exe: string; store: Store; onClose: () => void }) {
+  const file = exe.split(/[\\/]/).pop() ?? exe;
+  const [title, setTitle] = useState(file.replace(/\.[^.]+$/, ""));
+  const ref = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const el = ref.current;
+    el?.querySelector<HTMLButtonElement>(".play")?.focus();
+    const close = () => closeRef.current();
+    el?.addEventListener("pad-close", close);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
+    window.addEventListener("keydown", esc);
+    return () => {
+      el?.removeEventListener("pad-close", close);
+      window.removeEventListener("keydown", esc);
+    };
+  }, []);
+  const save = async () => {
+    const name = title.trim();
+    if (!name) return;
+    const id = Date.now().toString(36);
+    await store.saveSettings({ ...store.settings, customGames: [...store.settings.customGames, { id, title: name, exe, args: "" }] }, { rescan: true });
+    store.notify(`custom:${id}`, `أضفت «${name}» للمكتبة`, "done");
+    onClose();
+  };
+  return (
+    <div className="modal-back" onClick={onClose}>
+      <div className="modal glass" data-pad-trap ref={ref} onClick={(e) => e.stopPropagation()}>
+        <h3>أضف لعبة للمكتبة</h3>
+        <span className="path">{exe}</span>
+        <input className="text-input en" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} placeholder="اسم اللعبة" />
+        <div className="row">
+          <button className="btn2 glass" onClick={onClose}>إلغاء</button>
+          <button className="play" onClick={save}><Icon name="plus" size={18} /> أضف</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+import type { Nav } from "../App";
 
 type Show = "installed" | "all";
 const readShow = (): Show => {
@@ -38,6 +73,7 @@ export default function Library({ store, nav }: { store: Store; nav: Nav }) {
   const [q, setQ] = useState("");
   const [pick, setPick] = useState<string>(); // "what should I play?" choice
   const [smart, setSmart] = useState("");
+  const [adding, setAdding] = useState<string | null>(null);
   const [show, setShowState] = useState<Show>(readShow);
   const setShow = (v: Show) => {
     setShowState(v);
@@ -105,10 +141,7 @@ export default function Library({ store, nav }: { store: Store; nav: Nav }) {
           <span className="kbd">Ctrl K</span>
         </label>
         <span className="spacer" />
-        <button className="icon-btn glass" onClick={() => toggleFullscreen().catch(() => {})} title="ملء الشاشة (F11)">
-          <Icon name="fullscreen" />
-        </button>
-        <button className="icon-btn glass" onClick={() => addGame(store)} title="أضف لعبة من جهازك (أي ملف .exe)">
+        <button className="icon-btn glass" onClick={() => pickGame().then(setAdding)} title="أضف لعبة من جهازك (أي ملف .exe)">
           <Icon name="plus" />
         </button>
         <button className="icon-btn glass" onClick={surprise} title="وش ألعب؟ اختيار عشوائي">
@@ -174,6 +207,7 @@ export default function Library({ store, nav }: { store: Store; nav: Nav }) {
         <p className="lead">{filter === "favorites" ? "ما فيه مفضلة بعد. اضغط ♥ على أي لعبة." : "ما فيه ألعاب هنا."}</p>
       )}
 
+      {adding && <AddGameDialog exe={adding} store={store} onClose={() => setAdding(null)} />}
       <div className="grid" key={filter}>
         {games.map((g, i) => (
           <GameCard key={g.key} index={i} game={g} store={store} busy={busy} onOpen={() => nav.go({ page: "game", key: g.key, title: g.title })} />
