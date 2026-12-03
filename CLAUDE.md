@@ -26,7 +26,7 @@
 
 ## المراحل (الحالة: ١–٤ منفّذة في v0.2.0؛ GOG/EA/Ubisoft مكتوبة بدون تجربة لأنها مو مثبتة عند المستخدم)
 إضافات خارج الخطة: تتبّع وقت اللعب لكل المنصات وتصغير ساحة أثناء اللعب (`tracker.rs`)، المفضلة والإخفاء، «وش ألعب؟» العشوائي، تخصيص الألوان، المتجر، صفحة اللعبة (لاعبين الحين، جوائز Wikidata، أرخص سعر CheapShark)، البروفايل (صور متحركة)، بوسترات مخصصة متبدّلة.
-- **الإصدارات والتحديث الداخلي:** ارفع الرقم في `package.json` و`src-tauri/Cargo.toml` و`tauri.conf.json` ثم `git tag vX.Y.Z && git push --tags` ← `.github/workflows/release.yml` يبني ويوقّع وينشر `latest.json`، والبرنامج يتحدّث لحاله. مفتاح التوقيع الخاص عند المستخدم: `~/.tauri/saha-updater.key` (لا يُرفع أبداً)، ونسخته في secret اسمه `TAURI_SIGNING_PRIVATE_KEY`.
+- **الإصدارات والتحديث الداخلي:** ارفع الرقم في `package.json` و`src-tauri/Cargo.toml` و`tauri.conf.json`، وأضف ملاحظات الإصدار في `src/lib/changelog.ts` (تطلع للمستخدم بعد التحديث). ثم شغّل `release.yml` يدوياً على الفرع (`gh api -X POST .../actions/workflows/release.yml/dispatches -f ref=<branch>`؛ يوسم الإصدار `v<version>` بنفسه) أو `git tag vX.Y.Z && git push --tags` ← `.github/workflows/release.yml` يبني ويوقّع وينشر `latest.json`، والبرنامج يتحدّث لحاله: ينزّل التحديث تلقائياً (بطاقة تحت يسار)، يتركّب بعد عدّ تنازلي (مو وقت اللعب)، وبعدها تطلع بطاقة «تم التحديث». مفتاح التوقيع الخاص عند المستخدم: `~/.tauri/saha-updater.key` (لا يُرفع أبداً)، ونسخته في secret اسمه `TAURI_SIGNING_PRIVATE_KEY`.
 - **حسابات اللانشرات:** Steam = مفتاح Web API (كل الألعاب المملوكة). تسجيل دخول Epic/GOG/EA عبر OAuth لم يُنفّذ بعد.
 - **المودات:** Nexus (تصفح GraphQL بدون مفتاح؛ التثبيت بمفتاح المستخدم + روابط `nxm://`). zip و7z مدعومة، RAR لا.
 التشغيل محلياً على ويندوز: `npm.cmd run tauri dev` (PowerShell يمنع `npm` العادي).
@@ -56,7 +56,7 @@
 - حالة اللعبة، قوائم ذكية، ألعاب مضافة يدوياً (`platforms/custom.rs`)، خيارات تشغيل (`hooks.rs`)، قائمة أمنيات وتنبيهات، لقطات اللاعب (`shots.rs`).
 
 ## النشر العام
-- الاسم العام **Rallyport**. المعرّفات الداخلية تبقى كما هي عشان ما تضيع بيانات المستخدم: `identifier: app.saha.launcher`، مجلد `.saha-disabled`، مفاتيح `localStorage` اللي تبدأ بـ `saha.`، اسم الـ crate.
+- الاسم العام **Rallyport**. `productName` في `tauri.conf.json` يبقى `Saha` عمداً: تغييره يخلي المثبّت ينزّل نسخة جديدة بجنب القديمة بدل ما يحدّثها (مسار التثبيت ومفتاح الريجستري مبنيين عليه). المعرّفات الداخلية تبقى كما هي عشان ما تضيع بيانات المستخدم: `identifier: app.saha.launcher`، مجلد `.saha-disabled`، مفاتيح `localStorage` اللي تبدأ بـ `saha.`، اسم الـ crate.
 - بدون حساب خاص بالبرنامج وبدون سيرفر. الرخصة MIT.
 
 ## التقنية

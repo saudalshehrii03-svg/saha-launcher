@@ -171,7 +171,7 @@ pre.desc { max-height: 520px; overflow: auto; }
 .poster.mini { border-radius: 12px; }
 
 /* update banner + toast */
-.update { position: fixed; top: 22px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 14px; padding: 12px 14px 12px 18px; border-radius: 20px; min-width: 420px; animation: rise 0.5s var(--ease); background-color: rgba(8, 8, 10, 0.8); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.update { position: fixed; bottom: 28px; left: 28px; z-index: 60; display: flex; align-items: center; gap: 14px; padding: 12px 14px 12px 18px; border-radius: 20px; min-width: 360px; max-width: 460px; animation: rise 0.5s var(--ease); background-color: rgba(8, 8, 10, 0.8); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .update > svg { color: var(--accent); }
 .update > div { flex: 1; }
 .update b { display: block; }
@@ -208,3 +208,9 @@ pre.desc { max-height: 520px; overflow: auto; }
 .sc-img { position: relative; display: block; }
 .sc-img .rank { position: absolute; top: 8px; inset-inline-start: 8px; font: 700 13px "Space Grotesk", sans-serif; padding: 3px 9px; border-radius: 9px; background: rgba(0, 0, 0, 0.65); backdrop-filter: blur(8px); }
 .sc-img .live { position: absolute; bottom: 8px; inset-inline-start: 8px; display: flex; align-items: center; gap: 6px; font-size: 12px; padding: 3px 9px; border-radius: 9px; background: rgba(0, 0, 0, 0.65); backdrop-filter: blur(8px); }
+body:has(.toast) .update { bottom: 124px; }
+.upd-bar { display: block; height: 4px; margin-top: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.upd-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2, #6ef5ff)); transition: width 0.4s var(--ease); }
+.whats-new ul { margin: 0; padding-inline-start: 20px; display: grid; gap: 8px; line-height: 1.6; }
+.whats-new h3 { font-size: 24px; }
+.wn-badge { display: inline-flex; align-items: center; gap: 6px; justify-self: start; padding: 4px 12px; border-radius: 9px; font-size: 13px; background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }

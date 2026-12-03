@@ -14,6 +14,7 @@ import Sidebar, { type PageId } from "./components/Sidebar";
 import LaunchToast from "./components/LaunchToast";
 import WindowControls from "./components/WindowControls";
 import UpdateBanner from "./components/UpdateBanner";
+import WhatsNew from "./components/WhatsNew";
 import Library from "./pages/Library";
 import Platforms from "./pages/Platforms";
 import Mods from "./pages/Mods";
@@ -150,7 +151,8 @@ export default function App() {
         {view.page === "game" && <GamePage store={store} nav={nav} view={view} game={lib.games.find((g) => g.key === view.key || (view.appId && g.platform === "steam" && g.appId === String(view.appId)))} />}
       </main>
       <LaunchToast store={store} />
-      <UpdateBanner />
+      <UpdateBanner playing={store.running.length > 0} />
+      <WhatsNew />
     </div>
     </>
   );
