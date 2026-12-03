@@ -16,6 +16,7 @@ mod ai;
 mod art;
 mod commands;
 mod error;
+mod hooks;
 mod library;
 mod mods;
 mod online;
@@ -82,6 +83,8 @@ pub fn run() {
             commands::ai_test_key,
             commands::open_nexus,
             commands::open_folder,
+            commands::free_games,
+            commands::wishlist_prices,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Rallyport");

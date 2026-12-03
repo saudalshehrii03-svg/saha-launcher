@@ -76,13 +76,32 @@ pub async fn launch_game(app: AppHandle, key: String) -> Result<()> {
         let progress = |m: &str| {
             let _ = app.emit("launch-progress", Progress { key: key.clone(), message: m.into() });
         };
-        let game = library::launch(&key, &progress)?;
+        crate::hooks::before(&key);
+        let game = match library::launch(&key, &progress) {
+            Ok(g) => g,
+            Err(e) => {
+                crate::hooks::after(&key);
+                return Err(e);
+            }
+        };
         if game.installed {
             tracker::watch(app.clone(), game);
+        } else {
+            crate::hooks::after(&key);
         }
         Ok(())
     })
     .await?
+}
+
+#[tauri::command]
+pub async fn free_games() -> Result<Vec<online::FreeGame>> {
+    blocking(online::free_games).await
+}
+
+#[tauri::command]
+pub async fn wishlist_prices(ids: Vec<u64>) -> Result<Vec<StoreItem>> {
+    blocking(move || online::wishlist_prices(&ids)).await
 }
 
 #[tauri::command]

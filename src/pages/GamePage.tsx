@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Art, Badge, Icon, ImagePick } from "../components/ui";
 import { api, mediaUrl, nexusGames } from "../lib/api";
 import { ago, gb, hours, num } from "../lib/platforms";
-import type { Details, ExternalMod, Game, InstalledMod, ModInfo, ModSupport } from "../lib/types";
+import type { Details, ExternalMod, Game, GameStatus, InstalledMod, ModInfo, ModSupport } from "../lib/types";
 import type { Store } from "../lib/useLibrary";
+import { STATUS } from "../lib/collections";
 import { COD_GROUP, blockedFor, ownersOf, ruleKey } from "../lib/accounts";
 import type { Nav, View } from "../App";
 
@@ -76,11 +77,15 @@ export default function GamePage({ store, nav, view, game }: { store: Store; nav
               </button>
             ) : (
               steamId && (
-                <button className="play" onClick={() => api.openExternal(`steam://store/${steamId}`)}>
-                  <Icon name="store" size={20} /> افتح في ستيم
-                </button>
+                <>
+                  <button className="play" onClick={() => api.openExternal(`steam://store/${steamId}`)}>
+                    <Icon name="store" size={20} /> افتح في ستيم
+                  </button>
+                  <WishButton store={store} appId={steamId} name={details?.name ?? title} />
+                </>
               )
             )}
+            {game && <StatusPick store={store} gameKey={game.key} />}
             {details?.deals[0] && (
               <button className="btn2 glass big" onClick={() => api.openExternal(details.deals[0].url)}>
                 <Icon name="tag" size={18} /> أرخص سعر: {details.deals[0].price} · {details.deals[0].store}
@@ -88,6 +93,7 @@ export default function GamePage({ store, nav, view, game }: { store: Store; nav
             )}
           </div>
           {game && <AccountPanel game={game} store={store} />}
+          {game && <LaunchOptions game={game} store={store} />}
         </div>
       </div>
 
@@ -104,6 +110,91 @@ export default function GamePage({ store, nav, view, game }: { store: Store; nav
         {tab === "installed" && <Installed mods={installed} external={external} store={store} onChange={refreshInstalled} game={game} />}
       </div>
     </section>
+  );
+}
+
+
+function StatusPick({ store, gameKey }: { store: Store; gameKey: string }) {
+  const { settings, saveSettings } = store;
+  const set = (v: string) => {
+    const status = { ...settings.status };
+    if (v) status[gameKey] = v as GameStatus;
+    else delete status[gameKey];
+    saveSettings({ ...settings, status });
+  };
+  return (
+    <select className="status-pick glass" value={settings.status[gameKey] ?? ""} onChange={(e) => set(e.target.value)} title="حالة اللعبة">
+      <option value="">حالة اللعبة…</option>
+      {STATUS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+    </select>
+  );
+}
+
+function WishButton({ store, appId, name }: { store: Store; appId: number; name: string }) {
+  const { settings, saveSettings } = store;
+  const on = settings.wishlist.some((w) => w.appId === appId);
+  const toggle = () =>
+    saveSettings({
+      ...settings,
+      wishlist: on
+        ? settings.wishlist.filter((w) => w.appId !== appId)
+        : [...settings.wishlist, { appId, name, image: `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg` }],
+    });
+  return (
+    <button className={`btn2 glass big ${on ? "fav-on" : ""}`} onClick={toggle}>
+      <Icon name={on ? "heart-on" : "heart"} size={18} /> {on ? "في قائمة أمنياتك" : "أضف لقائمة الأمنيات"}
+    </button>
+  );
+}
+
+/** Commands before/after the game, High performance power plan, and removing a hand-added game. */
+function LaunchOptions({ game, store }: { game: Game; store: Store }) {
+  const { settings, saveSettings } = store;
+  const [open, setOpen] = useState(false);
+  const saved = settings.launchHooks[game.key] ?? { before: "", after: "", boost: false };
+  const [h, setH] = useState(saved);
+  useEffect(() => setH(settings.launchHooks[game.key] ?? { before: "", after: "", boost: false }), [settings.launchHooks, game.key]);
+  const custom = game.platform === "custom";
+  const active = !!(saved.before || saved.after || saved.boost);
+
+  const save = (next = h) => {
+    const all = { ...settings.launchHooks };
+    if (next.before.trim() || next.after.trim() || next.boost) all[game.key] = { before: next.before.trim(), after: next.after.trim(), boost: next.boost };
+    else delete all[game.key];
+    saveSettings({ ...settings, launchHooks: all });
+  };
+  const removeCustom = () =>
+    saveSettings({ ...settings, customGames: settings.customGames.filter((c) => `custom:${c.id}` !== game.key) }, { rescan: true });
+
+  return (
+    <div className="acct-panel glass">
+      <div className="acct-now">
+        <div className="av"><Icon name="power" size={16} /></div>
+        <div>
+          <b>خيارات التشغيل</b>
+          <small>{active ? [saved.boost && "أداء عالي", saved.before && "أمر قبل", saved.after && "أمر بعد"].filter(Boolean).join(" · ") : "أوامر قبل وبعد اللعب، ووضع الأداء العالي"}</small>
+        </div>
+        <span className="spacer" />
+        <button className="btn2 glass" onClick={() => setOpen((v) => !v)}>{open ? "تم" : "تعديل"}</button>
+      </div>
+      {open && (
+        <>
+          <div className="acct-row">
+            <span>وضع الطاقة «أداء عالي» وقت اللعب<small className="hint" style={{ display: "block" }}>يرجع لوضعك السابق لما تقفل اللعبة.</small></span>
+            <button className={`tg ${h.boost ? "on" : ""}`} onClick={() => { const n = { ...h, boost: !h.boost }; setH(n); save(n); }} aria-pressed={h.boost} />
+          </div>
+          <label className="hook">
+            <span className="hint">أمر قبل التشغيل (مثلاً تقفل برنامج ثقيل)</span>
+            <input className="text-input en" dir="ltr" placeholder='taskkill /IM "OneDrive.exe" /F' value={h.before} onChange={(e) => setH({ ...h, before: e.target.value })} onBlur={() => save()} />
+          </label>
+          <label className="hook">
+            <span className="hint">أمر بعد ما تقفل اللعبة</span>
+            <input className="text-input en" dir="ltr" placeholder='start "" "C:\Program Files\Microsoft OneDrive\OneDrive.exe"' value={h.after} onChange={(e) => setH({ ...h, after: e.target.value })} onBlur={() => save()} />
+          </label>
+          {custom && <button className="btn2 glass danger" onClick={removeCustom}><Icon name="trash" size={16} /> احذفها من المكتبة</button>}
+        </>
+      )}
+    </div>
   );
 }
 

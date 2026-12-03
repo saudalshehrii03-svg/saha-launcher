@@ -62,6 +62,7 @@ pub fn watch(app: AppHandle, game: Game) {
         let wait = Instant::now();
         while !is_running(&game) {
             if wait.elapsed() > Duration::from_secs(180) {
+                crate::hooks::after(&game.key);
                 return; // never saw it start
             }
             std::thread::sleep(Duration::from_secs(2));
@@ -85,6 +86,7 @@ pub fn watch(app: AppHandle, game: Game) {
 
         let secs = start.elapsed().as_secs().saturating_sub(10);
         record(&game.key, (secs + 30) / 60);
+        crate::hooks::after(&game.key);
         let _ = app.emit("game-state", GameState { key: game.key.clone(), running: false });
         if minimized {
             if let Some(w) = &window {

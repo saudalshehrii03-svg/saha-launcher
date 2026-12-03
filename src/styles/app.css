@@ -174,3 +174,10 @@ img.av { object-fit: cover; padding: 0; }
 .acct-row .who { display: flex; align-items: center; gap: 10px; }
 .acct-row .av { width: 28px; height: 28px; border-radius: 9px; font-size: 12px; }
 .acct-row .hint { color: var(--muted); font-size: 12px; }
+.hook { display: grid; gap: 6px; }
+.status-pick { border-radius: 16px; padding: 0 14px; height: 48px; color: inherit; font: inherit; border: 1px solid rgba(255, 255, 255, 0.1); }
+.status-pick option, .smart-pick option { background: #111; }
+.status-tag { position: absolute; bottom: 10px; inset-inline-start: 10px; font-size: 11px; padding: 3px 9px; border-radius: 9px; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(8px); }
+.smart-pick { border-radius: 14px; padding: 0 12px; height: 38px; color: inherit; font: inherit; border: 1px solid rgba(255, 255, 255, 0.1); }
+.btn2.fav-on { color: #ff5f7e; }
+.btn2.danger { color: #ff9aab; justify-self: start; }

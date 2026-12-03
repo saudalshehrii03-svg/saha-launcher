@@ -3,6 +3,7 @@ use crate::error::Result;
 use crate::library::models::{Account, Game, PlatformId};
 
 pub mod battlenet;
+pub mod custom;
 pub mod ea;
 pub mod epic;
 pub mod gog;
@@ -39,6 +40,7 @@ pub fn all() -> Vec<Box<dyn Platform>> {
         Box::new(ubisoft::Ubisoft),
         Box::new(battlenet::BattleNet),
         Box::new(xbox::Xbox),
+        Box::new(custom::Custom),
     ]
 }
 

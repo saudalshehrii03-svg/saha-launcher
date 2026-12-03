@@ -4,6 +4,20 @@ import { Art, Badge, Icon } from "../components/ui";
 import { PLATFORMS, ago, gb, hours, num } from "../lib/platforms";
 import type { Account, Game } from "../lib/types";
 import type { Filter, Store } from "../lib/useLibrary";
+import { SMART, statusLabel } from "../lib/collections";
+import { open } from "@tauri-apps/plugin-dialog";
+
+/** Pick any .exe and add it to the library. */
+async function addGame(store: Store) {
+  const exe = await open({ multiple: false, directory: false, filters: [{ name: "Game", extensions: ["exe", "bat", "lnk", "url"] }] }).catch(() => null);
+  if (typeof exe !== "string") return;
+  const file = exe.split(/[\\/]/).pop() ?? exe;
+  const title = window.prompt("اسم اللعبة", file.replace(/\.[^.]+$/, ""))?.trim();
+  if (!title) return;
+  const id = `${Date.now().toString(36)}`;
+  await store.saveSettings({ ...store.settings, customGames: [...store.settings.customGames, { id, title, exe, args: "" }] }, { rescan: true });
+  store.notify(`custom:${id}`, `أضفت «${title}» للمكتبة`, "done");
+}
 import { toggleFullscreen, type Nav } from "../App";
 
 type Show = "installed" | "all";
@@ -23,6 +37,7 @@ export default function Library({ store, nav }: { store: Store; nav: Nav }) {
   const { lib, settings, scanning, error, play, launch, rescan, running, filter, setFilter } = store;
   const [q, setQ] = useState("");
   const [pick, setPick] = useState<string>(); // "what should I play?" choice
+  const [smart, setSmart] = useState("");
   const [show, setShowState] = useState<Show>(readShow);
   const setShow = (v: Show) => {
     setShowState(v);
@@ -56,9 +71,11 @@ export default function Library({ store, nav }: { store: Store; nav: Nav }) {
             ? visible
             : visible.filter((g) => g.platform === filter);
     const term = q.trim().toLowerCase();
-    const shown = show === "installed" ? base.filter((g) => g.installed) : base;
+    const rule = SMART.find((r) => r.id === smart);
+    const listed = rule ? base.filter((g) => rule.test(g, settings)) : base;
+    const shown = show === "installed" ? listed.filter((g) => g.installed) : listed;
     return term ? shown.filter((g) => g.title.toLowerCase().includes(term)) : shown;
-  }, [lib.games, visible, settings, filter, q, show]);
+  }, [lib.games, visible, settings, filter, q, show, smart]);
   const notInstalled = lib.games.filter((g) => !g.installed).length;
 
   const hero = visible.find((g) => g.key === pick) ?? visible.find((g) => g.lastPlayed) ?? visible[0];
@@ -90,6 +107,9 @@ export default function Library({ store, nav }: { store: Store; nav: Nav }) {
         <span className="spacer" />
         <button className="icon-btn glass" onClick={() => toggleFullscreen().catch(() => {})} title="ملء الشاشة (F11)">
           <Icon name="fullscreen" />
+        </button>
+        <button className="icon-btn glass" onClick={() => addGame(store)} title="أضف لعبة من جهازك (أي ملف .exe)">
+          <Icon name="plus" />
         </button>
         <button className="icon-btn glass" onClick={surprise} title="وش ألعب؟ اختيار عشوائي">
           <Icon name="dice" />
@@ -132,6 +152,12 @@ export default function Library({ store, nav }: { store: Store; nav: Nav }) {
             </button>
           ))}
           <span className="spacer" />
+          <select className="smart-pick glass" value={smart} onChange={(e) => setSmart(e.target.value)} title="قوائم ذكية">
+            <option value="">كل الحالات</option>
+            {SMART.map((r) => (
+              <option key={r.id} value={r.id}>{r.label} ({num(visible.filter((g) => r.test(g, settings)).length)})</option>
+            ))}
+          </select>
           <div className="seg glass" role="tablist">
             <button className={show === "installed" ? "on" : ""} onClick={() => setShow("installed")}>المثبتة</button>
             <button className={show === "all" ? "on" : ""} onClick={() => setShow("all")}>
@@ -176,6 +202,7 @@ function GameCard({ game: g, store, busy, index, onOpen }: { game: Game; store: 
     <div className={`gc ${g.installed ? "" : "dim"} ${launching ? "launching" : ""} ${isRunning ? "running" : ""}`} style={{ animationDelay: `${Math.min(index, 20) * 25}ms` }}>
       <Art game={g} kind="cover" art={lib.art[g.key]} custom={settings.customCovers[g.key]} className="poster" onClick={onOpen}>
         <span className="pf"><Badge platform={g.platform} /></span>
+        {statusLabel(settings.status[g.key]) && <span className="status-tag">{statusLabel(settings.status[g.key])}</span>}
         {g.guarded && <span className="guard" title="محمية: فيه حساب ممنوع تشتغل عليه"><Icon name="shield" size={14} /></span>}
         {store.modCounts[g.key] && (
           <span className="mod-badge" title="مودات مركّبة (مفعّلة/الكل)">

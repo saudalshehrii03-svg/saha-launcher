@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useAlerts } from "./lib/alerts";
 import { onOpenUrl, getCurrent } from "@tauri-apps/plugin-deep-link";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
@@ -89,6 +90,7 @@ export default function App() {
     };
   }, []);
   const store = useLibrary();
+  useAlerts(store);
   const theme = store.settings.theme;
   useEffect(() => applyTheme(theme), [theme]);
   useEffect(() => {

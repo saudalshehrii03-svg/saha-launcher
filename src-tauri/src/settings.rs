@@ -38,6 +38,37 @@ pub struct Profile {
     pub header: String,
 }
 
+/// A game the user added by hand (any .exe: other stores, emulators, standalone games).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CustomGame {
+    pub id: String,
+    pub title: String,
+    pub exe: String,
+    pub args: String,
+}
+
+/// Extra steps around a game's launch.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct LaunchHook {
+    /// Command run (hidden) before the game starts, e.g. closing a heavy app.
+    pub before: String,
+    /// Command run after the game closes.
+    pub after: String,
+    /// Switch Windows to the High performance power plan while playing.
+    pub boost: bool,
+}
+
+/// A Steam store game the user wants; Rallyport tells them when it goes on sale.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct WishItem {
+    pub app_id: u64,
+    pub name: String,
+    pub image: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -71,6 +102,11 @@ pub struct Settings {
     pub profile: Profile,
     /// Game key -> custom poster paths; several = slideshow.
     pub custom_covers: HashMap<String, Vec<String>>,
+    pub custom_games: Vec<CustomGame>,
+    /// Game key -> backlog status: "playing" | "backlog" | "done" | "dropped".
+    pub status: HashMap<String, String>,
+    pub launch_hooks: HashMap<String, LaunchHook>,
+    pub wishlist: Vec<WishItem>,
 }
 
 impl Default for Settings {
@@ -91,6 +127,10 @@ impl Default for Settings {
             mode: "glass".into(),
             profile: Profile::default(),
             custom_covers: HashMap::new(),
+            custom_games: Vec::new(),
+            status: HashMap::new(),
+            launch_hooks: HashMap::new(),
+            wishlist: Vec::new(),
         }
     }
 }

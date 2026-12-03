@@ -23,6 +23,10 @@ export const DEFAULT_SETTINGS: Settings = {
   mode: "glass",
   profile: { name: "", bio: "", avatar: "", header: "" },
   customCovers: {},
+  customGames: [],
+  status: {},
+  launchHooks: {},
+  wishlist: [],
 };
 
 /** App-wide state: library, settings, the current launch and running games. */

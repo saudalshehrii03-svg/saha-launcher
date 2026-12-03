@@ -106,7 +106,20 @@ export interface Settings {
   profile: Profile;
   /** Game key -> custom poster paths (several = slideshow). */
   customCovers: Record<string, string[]>;
+  /** Games added by hand (any .exe). */
+  customGames: CustomGame[];
+  /** Game key -> backlog status. */
+  status: Record<string, GameStatus>;
+  /** Game key -> steps around the launch. */
+  launchHooks: Record<string, LaunchHook>;
+  wishlist: WishItem[];
 }
+
+export type GameStatus = "playing" | "backlog" | "done" | "dropped";
+export interface CustomGame { id: string; title: string; exe: string; args: string }
+export interface LaunchHook { before: string; after: string; boost: boolean }
+export interface WishItem { appId: number; name: string; image: string }
+export interface FreeGame { id: string; title: string; image: string; url: string; when: "now" | "soon"; ends: string }
 
 export interface Profile {
   name: string;

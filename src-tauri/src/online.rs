@@ -369,6 +369,95 @@ pub fn search(term: &str) -> Vec<StoreItem> {
         .unwrap_or_default()
 }
 
+/// Current Steam price of wishlist games (one request for all of them).
+pub fn wishlist_prices(ids: &[u64]) -> Vec<StoreItem> {
+    if ids.is_empty() {
+        return Vec::new();
+    }
+    let list = ids.iter().map(u64::to_string).collect::<Vec<_>>().join(",");
+    let a = agent();
+    let Some(v) = get_json(&a, "https://store.steampowered.com/api/appdetails", &[("appids", &list), ("filters", "price_overview"), ("cc", "SA")]) else {
+        return Vec::new();
+    };
+    ids.iter()
+        .map(|id| {
+            let p = &v[id.to_string()]["data"]["price_overview"];
+            StoreItem {
+                app_id: *id,
+                name: String::new(),
+                image: header(*id),
+                price: p["final_formatted"].as_str().map(str::to_string).or_else(|| price_str(p["final"].as_u64(), p["currency"].as_str().unwrap_or("SAR"))),
+                discount: p["discount_percent"].as_u64().unwrap_or(0),
+            }
+        })
+        .collect()
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FreeGame {
+    pub id: String,
+    pub title: String,
+    pub image: String,
+    pub url: String,
+    /// "now" = free right now, "soon" = next week's free game.
+    pub when: String,
+    pub ends: String,
+}
+
+/// Epic's weekly free games (public endpoint, no key).
+pub fn free_games() -> Vec<FreeGame> {
+    let a = agent();
+    let Some(v) = get_json(
+        &a,
+        "https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions",
+        &[("locale", "en-US"), ("country", "SA"), ("allowCountries", "SA")],
+    ) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for e in v["data"]["Catalog"]["searchStore"]["elements"].as_array().into_iter().flatten() {
+        let offer = |field: &str| {
+            e["promotions"][field]
+                .as_array()
+                .and_then(|o| o.first())
+                .and_then(|o| o["promotionalOffers"].as_array())
+                .and_then(|o| o.iter().find(|x| x["discountSetting"]["discountPercentage"].as_u64() == Some(0)).cloned())
+        };
+        let (when, o) = match (offer("promotionalOffers"), offer("upcomingPromotionalOffers")) {
+            (Some(o), _) => ("now", o),
+            (None, Some(o)) => ("soon", o),
+            _ => continue,
+        };
+        let Some(title) = e["title"].as_str() else { continue };
+        let image = e["keyImages"]
+            .as_array()
+            .and_then(|imgs| {
+                ["OfferImageWide", "DieselStoreFrontWide", "Thumbnail"]
+                    .iter()
+                    .find_map(|t| imgs.iter().find(|i| i["type"].as_str() == Some(t)))
+                    .and_then(|i| i["url"].as_str())
+            })
+            .unwrap_or_default()
+            .to_string();
+        let slug = e["catalogNs"]["mappings"]
+            .as_array()
+            .and_then(|m| m.first())
+            .and_then(|m| m["pageSlug"].as_str())
+            .or(e["productSlug"].as_str().filter(|s| !s.is_empty()))
+            .map(|s| s.trim_end_matches("/home").to_string());
+        out.push(FreeGame {
+            id: e["id"].as_str().unwrap_or(title).to_string(),
+            title: title.to_string(),
+            image,
+            url: slug.map(|s| format!("https://store.epicgames.com/p/{s}")).unwrap_or_else(|| "https://store.epicgames.com/free-games".into()),
+            when: when.into(),
+            ends: o[if when == "now" { "endDate" } else { "startDate" }].as_str().unwrap_or_default().to_string(),
+        });
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     /// Network: `cargo test online_live -- --ignored --nocapture`
@@ -386,5 +475,18 @@ mod tests {
         println!("mods: {} first={:?}", m.len(), m.first().map(|x| &x.name));
         let p = crate::mods::nexus::mod_page("cyberpunk2077", 107).unwrap();
         println!("page images={} desc={}", p.images.len(), p.description.chars().take(80).collect::<String>());
+    }
+}
+#[cfg(test)]
+mod live_extra {
+    #[test]
+    #[ignore]
+    fn free_and_wishlist_live() {
+        for g in super::free_games() {
+            println!("{} | {} | {} | {} | {}", g.when, g.title, g.url, g.ends, !g.image.is_empty());
+        }
+        for p in super::wishlist_prices(&[1245620, 1091500]) {
+            println!("{} {:?} -{}%", p.app_id, p.price, p.discount);
+        }
     }
 }
